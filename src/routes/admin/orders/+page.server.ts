@@ -3,43 +3,47 @@ import { db } from '$lib/server/db';
 import { shopOrders, shopItems, rawUsers } from '$lib/server/db/schema';
 import { eq, and, gte, lte, ilike, desc, asc, or } from 'drizzle-orm';
 import type { PageServerLoad } from './$types';
+import { escapeLikePattern } from '$lib/server/validation';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	if (!locals.user?.isAdmin) {
 		throw redirect(302, '/');
 	}
 
-	// Extract query parameters for filtering and sorting
 	const statusFilter = url.searchParams.get('status');
 	const customerFilter = url.searchParams.get('customer');
 	const itemFilter = url.searchParams.get('item');
 	const typeFilter = url.searchParams.get('type');
 	const countryFilter = url.searchParams.get('country');
-	const yswsDbFilter = url.searchParams.get('yswsDb');
 	const startDate = url.searchParams.get('startDate');
 	const endDate = url.searchParams.get('endDate');
 	const minPrice = url.searchParams.get('minPrice');
 	const maxPrice = url.searchParams.get('maxPrice');
 	const sortBy = url.searchParams.get('sortBy') || 'createdAt';
 	const sortOrder = url.searchParams.get('sortOrder') || 'desc';
-
-	// Build where conditions
 	const conditions = [];
 
 	if (statusFilter && statusFilter !== 'all') {
-		conditions.push(eq(shopOrders.status, statusFilter as any));
+		conditions.push(eq(shopOrders.status, statusFilter as 'pending' | 'approved' | 'rejected'));
 	}
 
 	if (customerFilter) {
-		conditions.push(ilike(rawUsers.slackId, `%${customerFilter}%`));
+		const escapedCustomer = escapeLikePattern(customerFilter);
+		conditions.push(
+			or(
+				ilike(rawUsers.email, `%${escapedCustomer}%`),
+				ilike(rawUsers.displayName, `%${escapedCustomer}%`)
+			)
+		);
 	}
 
 	if (itemFilter) {
-		conditions.push(ilike(shopItems.name, `%${itemFilter}%`));
+		const escapedItem = escapeLikePattern(itemFilter);
+		conditions.push(ilike(shopItems.name, `%${escapedItem}%`));
 	}
 
 	if (typeFilter && typeFilter !== 'all') {
-		conditions.push(eq(shopItems.type, typeFilter as any));
+		conditions.push(eq(shopItems.type, typeFilter as 'hcb' | 'third_party'));
 	}
 
 	if (startDate) {
@@ -48,7 +52,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 
 	if (endDate) {
 		const endDateObj = new Date(endDate);
-		endDateObj.setHours(23, 59, 59, 999); // End of day
+		endDateObj.setHours(23, 59, 59, 999);
 		conditions.push(lte(shopOrders.createdAt, endDateObj));
 	}
 
@@ -64,12 +68,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		conditions.push(eq(rawUsers.country, countryFilter));
 	}
 
-	if (yswsDbFilter && yswsDbFilter !== 'all') {
-		const isYswsDb = yswsDbFilter === 'true';
-		conditions.push(eq(rawUsers.yswsDbFulfilled, isYswsDb));
-	}
-
-	// Build order by clause
 	let orderByClause;
 	const isDesc = sortOrder === 'desc';
 
@@ -81,7 +79,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			orderByClause = isDesc ? desc(shopOrders.status) : asc(shopOrders.status);
 			break;
 		case 'customer':
-			orderByClause = isDesc ? desc(rawUsers.slackId) : asc(rawUsers.slackId);
+			orderByClause = isDesc ? desc(rawUsers.displayName) : asc(rawUsers.displayName);
 			break;
 		case 'item':
 			orderByClause = isDesc ? desc(shopItems.name) : asc(shopItems.name);
@@ -102,37 +100,38 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			itemName: shopItems.name,
 			itemImageUrl: shopItems.imageUrl,
 			itemType: shopItems.type,
-			userSlackId: rawUsers.slackId,
-			userAvatarUrl: rawUsers.avatarUrl,
-			userCountry: rawUsers.country,
-			userYswsDbFulfilled: rawUsers.yswsDbFulfilled
+			userId: rawUsers.id,
+			userEmail: rawUsers.email,
+			userDisplayName: rawUsers.displayName,
+			userCountry: rawUsers.country
 		})
 		.from(shopOrders)
 		.leftJoin(shopItems, eq(shopOrders.shopItemId, shopItems.id))
-		.leftJoin(rawUsers, eq(shopOrders.userId, rawUsers.slackId))
+		.leftJoin(rawUsers, eq(shopOrders.userId, rawUsers.id))
 		.where(conditions.length > 0 ? and(...conditions) : undefined)
 		.orderBy(orderByClause);
 
-	// Get filter options for dropdowns
 	const allOrders = await db
 		.select({
 			status: shopOrders.status,
 			priceAtOrder: shopOrders.priceAtOrder,
 			itemName: shopItems.name,
-			userSlackId: rawUsers.slackId,
-			userCountry: rawUsers.country,
-			userYswsDbFulfilled: rawUsers.yswsDbFulfilled
+			userEmail: rawUsers.email,
+			userDisplayName: rawUsers.displayName,
+			userCountry: rawUsers.country
 		})
 		.from(shopOrders)
 		.leftJoin(shopItems, eq(shopOrders.shopItemId, shopItems.id))
-		.leftJoin(rawUsers, eq(shopOrders.userId, rawUsers.slackId));
+		.leftJoin(rawUsers, eq(shopOrders.userId, rawUsers.id));
 
-	const uniqueCustomers = [...new Set(allOrders.map(o => o.userSlackId).filter(Boolean))].sort();
-	const uniqueItems = [...new Set(allOrders.map(o => o.itemName).filter(Boolean))].sort();
-	const uniqueCountries = [...new Set(allOrders.map(o => o.userCountry).filter(Boolean))].sort();
+	const uniqueCustomers = [
+		...new Set(allOrders.map((o) => o.userDisplayName || o.userEmail).filter(Boolean))
+	].sort();
+	const uniqueItems = [...new Set(allOrders.map((o) => o.itemName).filter(Boolean))].sort();
+	const uniqueCountries = [...new Set(allOrders.map((o) => o.userCountry).filter(Boolean))].sort();
 	const priceRange = {
-		min: Math.min(...allOrders.map(o => o.priceAtOrder)),
-		max: Math.max(...allOrders.map(o => o.priceAtOrder))
+		min: Math.min(...allOrders.map((o) => o.priceAtOrder)),
+		max: Math.max(...allOrders.map((o) => o.priceAtOrder))
 	};
 
 	return {
@@ -143,7 +142,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			item: itemFilter,
 			type: typeFilter,
 			country: countryFilter,
-			yswsDb: yswsDbFilter,
 			startDate,
 			endDate,
 			minPrice,

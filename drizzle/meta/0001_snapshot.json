@@ -1,9 +1,92 @@
 {
-  "id": "0ce96277-4afe-4306-bcb4-dee5352cbb63",
-  "prevId": "19bb4942-2825-438c-a04d-5ac8ee8c6b4d",
+  "id": "357f1d99-27d9-4b4c-badb-980c4da0515e",
+  "prevId": "41251392-d7dc-4252-b116-b0740e83857a",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
+    "public.login_tokens": {
+      "name": "login_tokens",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token": {
+          "name": "token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expiresAt": {
+          "name": "expiresAt",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "createdAt": {
+          "name": "createdAt",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "login_tokens_email_idx": {
+          "name": "login_tokens_email_idx",
+          "columns": [
+            {
+              "expression": "email",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "login_tokens_token_idx": {
+          "name": "login_tokens_token_idx",
+          "columns": [
+            {
+              "expression": "token",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "login_tokens_token_unique": {
+          "name": "login_tokens_token_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "token"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.payouts": {
       "name": "payouts",
       "schema": "",
@@ -26,25 +109,119 @@
           "primaryKey": false,
           "notNull": true
         },
+        "memo": {
+          "name": "memo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "createdAt": {
           "name": "createdAt",
           "type": "timestamp",
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "submittedToUnified": {
+          "name": "submittedToUnified",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "baseHackatimeHours": {
+          "name": "baseHackatimeHours",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'0.0'"
+        },
+        "overridenHours": {
+          "name": "overridenHours",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'0.0'"
+        },
+        "airtableSubmissionId": {
+          "name": "airtableSubmissionId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "payouts_user_id_idx": {
+          "name": "payouts_user_id_idx",
+          "columns": [
+            {
+              "expression": "userId",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "payouts_created_at_idx": {
+          "name": "payouts_created_at_idx",
+          "columns": [
+            {
+              "expression": "createdAt",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "payouts_submitted_to_unified_idx": {
+          "name": "payouts_submitted_to_unified_idx",
+          "columns": [
+            {
+              "expression": "submittedToUnified",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "payouts_airtable_submission_id_idx": {
+          "name": "payouts_airtable_submission_id_idx",
+          "columns": [
+            {
+              "expression": "airtableSubmissionId",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
-        "payouts_userId_user_slackId_fk": {
-          "name": "payouts_userId_user_slackId_fk",
+        "payouts_userId_user_id_fk": {
+          "name": "payouts_userId_user_id_fk",
           "tableFrom": "payouts",
           "tableTo": "user",
           "columnsFrom": [
             "userId"
           ],
           "columnsTo": [
-            "slackId"
+            "id"
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
@@ -60,17 +237,23 @@
       "name": "user",
       "schema": "",
       "columns": {
-        "slackId": {
-          "name": "slackId",
+        "id": {
+          "name": "id",
           "type": "text",
           "primaryKey": true,
           "notNull": true
         },
-        "avatarUrl": {
-          "name": "avatarUrl",
+        "email": {
+          "name": "email",
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "displayName": {
+          "name": "displayName",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "isAdmin": {
           "name": "isAdmin",
@@ -78,12 +261,131 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "country": {
+          "name": "country",
+          "type": "varchar(2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "createdAt": {
+          "name": "createdAt",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "airtableRecordId": {
+          "name": "airtableRecordId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "totalEarnedPoints": {
+          "name": "totalEarnedPoints",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "pointsRedeemed": {
+          "name": "pointsRedeemed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "rating": {
+          "name": "rating",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "review": {
+          "name": "review",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "githubUrl": {
+          "name": "githubUrl",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "websiteUrl": {
+          "name": "websiteUrl",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "screenshotUrl": {
+          "name": "screenshotUrl",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "addressLine1": {
+          "name": "addressLine1",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "addressLine2": {
+          "name": "addressLine2",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "city": {
+          "name": "city",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "zipPostal": {
+          "name": "zipPostal",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "shippingCountry": {
+          "name": "shippingCountry",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "slackId": {
+          "name": "slackId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "user_email_unique": {
+          "name": "user_email_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "email"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -122,6 +424,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "usd_cost": {
+          "name": "usd_cost",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "type": {
           "name": "type",
           "type": "varchar",
@@ -131,6 +439,12 @@
         "hcbMids": {
           "name": "hcbMids",
           "type": "text[]",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "airtableRecordId": {
+          "name": "airtableRecordId",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         }
@@ -172,6 +486,12 @@
           "notNull": true,
           "default": "'pending'"
         },
+        "memo": {
+          "name": "memo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "createdAt": {
           "name": "createdAt",
           "type": "timestamp",
@@ -184,9 +504,76 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "airtableRecordId": {
+          "name": "airtableRecordId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "shop_orders_user_id_idx": {
+          "name": "shop_orders_user_id_idx",
+          "columns": [
+            {
+              "expression": "userId",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "shop_orders_shop_item_id_idx": {
+          "name": "shop_orders_shop_item_id_idx",
+          "columns": [
+            {
+              "expression": "shopItemId",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "shop_orders_status_idx": {
+          "name": "shop_orders_status_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "shop_orders_created_at_idx": {
+          "name": "shop_orders_created_at_idx",
+          "columns": [
+            {
+              "expression": "createdAt",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "shop_orders_shopItemId_shop_items_id_fk": {
           "name": "shop_orders_shopItemId_shop_items_id_fk",
@@ -201,15 +588,15 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "shop_orders_userId_user_slackId_fk": {
-          "name": "shop_orders_userId_user_slackId_fk",
+        "shop_orders_userId_user_id_fk": {
+          "name": "shop_orders_userId_user_id_fk",
           "tableFrom": "shop_orders",
           "tableTo": "user",
           "columnsFrom": [
             "userId"
           ],
           "columnsTo": [
-            "slackId"
+            "id"
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
@@ -230,17 +617,23 @@
   "views": {
     "public.users_with_tokens": {
       "columns": {
-        "slackId": {
-          "name": "slackId",
+        "id": {
+          "name": "id",
           "type": "text",
           "primaryKey": true,
           "notNull": true
         },
-        "avatarUrl": {
-          "name": "avatarUrl",
+        "email": {
+          "name": "email",
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "displayName": {
+          "name": "displayName",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "isAdmin": {
           "name": "isAdmin",
@@ -248,9 +641,15 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "country": {
+          "name": "country",
+          "type": "varchar(2)",
+          "primaryKey": false,
+          "notNull": false
         }
       },
-      "definition": "select \"slackId\", \"avatarUrl\", \"isAdmin\", \n\t\t\tGREATEST(\n\t\t\t\tCOALESCE(\n\t\t\t\t\t(SELECT SUM(tokens) FROM payouts WHERE \"userId\" = \"user\".\"slackId\"), \n\t\t\t\t\t0\n\t\t\t\t) - \n\t\t\t\tCOALESCE(\n\t\t\t\t\t(SELECT SUM(\"priceAtOrder\") FROM shop_orders WHERE \"userId\" = \"user\".\"slackId\"), \n\t\t\t\t\t0\n\t\t\t\t),\n\t\t\t\t0\n\t\t\t)\n\t\t as \"tokens\" from \"user\"",
+      "definition": "select \"id\", \"email\", \"displayName\", \"isAdmin\", \"country\", \n\t\t\tGREATEST(\n\t\t\t\tCOALESCE(\n\t\t\t\t\t(SELECT SUM(tokens) FROM payouts WHERE \"userId\" = \"user\".\"id\"),\n\t\t\t\t\t0\n\t\t\t\t) -\n\t\t\t\tCOALESCE(\n\t\t\t\t\t(SELECT SUM(\"priceAtOrder\") FROM shop_orders WHERE \"userId\" = \"user\".\"id\" AND status IN ('pending', 'fulfilled')),\n\t\t\t\t\t0\n\t\t\t\t),\n\t\t\t\t0\n\t\t\t)\n\t\t as \"tokens\" from \"user\"",
       "name": "users_with_tokens",
       "schema": "public",
       "isExisting": false,

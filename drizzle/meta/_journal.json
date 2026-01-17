@@ -5,71 +5,43 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1752615395833,
-      "tag": "0000_rich_omega_sentinel",
+      "when": 1763226651971,
+      "tag": "0000_strange_doomsday",
       "breakpoints": true
     },
     {
       "idx": 1,
       "version": "7",
-      "when": 1752626334399,
-      "tag": "0001_nice_thena",
+      "when": 1766006478754,
+      "tag": "0001_wild_next_avengers",
       "breakpoints": true
     },
     {
       "idx": 2,
       "version": "7",
-      "when": 1752627981744,
-      "tag": "0002_dear_matthew_murdock",
+      "when": 1766938964315,
+      "tag": "0002_kind_power_pack",
       "breakpoints": true
     },
     {
       "idx": 3,
       "version": "7",
-      "when": 1753944040185,
-      "tag": "0003_ordinary_purple_man",
+      "when": 1768640503066,
+      "tag": "0003_fresh_stellaris",
       "breakpoints": true
     },
     {
       "idx": 4,
       "version": "7",
-      "when": 1754011941708,
-      "tag": "0004_parched_mentallo",
+      "when": 1768642137873,
+      "tag": "0004_white_stardust",
       "breakpoints": true
     },
     {
       "idx": 5,
       "version": "7",
-      "when": 1754141202192,
-      "tag": "0005_mature_warhawk",
-      "breakpoints": true
-    },
-    {
-      "idx": 6,
-      "version": "7",
-      "when": 1755658980356,
-      "tag": "0006_elite_ben_parker",
-      "breakpoints": true
-    },
-    {
-      "idx": 7,
-      "version": "7",
-      "when": 1755659161820,
-      "tag": "0007_blushing_wither",
-      "breakpoints": true
-    },
-    {
-      "idx": 8,
-      "version": "7",
-      "when": 1755659196731,
-      "tag": "0008_overjoyed_naoko",
-      "breakpoints": true
-    },
-    {
-      "idx": 9,
-      "version": "7",
-      "when": 1756678116851,
-      "tag": "0009_lush_meteorite",
+      "when": 1768642809599,
+      "tag": "0005_small_black_tarantula",
       "breakpoints": true
     }
   ]

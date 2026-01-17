@@ -1,13 +1,12 @@
 class SymmetricEncryption {
-	private readonly algorithm: string = 'AES-GCM';
-	private readonly keyLength: number = 256;
-	private readonly ivLength: number = 12;
+	private readonly algorithm = 'AES-GCM';
+	private readonly keyLength = 256;
+	private readonly ivLength = 12;
+	private readonly saltLength = 16;
 
-	constructor() {}
-
-	private async deriveKey(password: string): Promise<CryptoKey> {
-		const encoder: TextEncoder = new TextEncoder();
-		const keyMaterial: CryptoKey = await crypto.subtle.importKey(
+	private async deriveKey(password: string, salt: Uint8Array): Promise<CryptoKey> {
+		const encoder = new TextEncoder();
+		const keyMaterial = await crypto.subtle.importKey(
 			'raw',
 			encoder.encode(password),
 			{ name: 'PBKDF2' },
@@ -15,9 +14,7 @@ class SymmetricEncryption {
 			['deriveBits', 'deriveKey']
 		);
 
-		const salt: Uint8Array = encoder.encode('symmetric-encryption-salt');
-
-		return await crypto.subtle.deriveKey(
+		return crypto.subtle.deriveKey(
 			{
 				name: 'PBKDF2',
 				salt: salt,
@@ -32,82 +29,70 @@ class SymmetricEncryption {
 	}
 
 	async encrypt(plaintext: string, password: string): Promise<string> {
-		try {
-			if (!plaintext || typeof plaintext !== 'string') {
-				throw new Error('Invalid input: plaintext must be a non-empty string');
-			}
-			if (!password || typeof password !== 'string') {
-				throw new Error('Invalid input: password must be a non-empty string');
-			}
-
-			const encoder: TextEncoder = new TextEncoder();
-			const key: CryptoKey = await this.deriveKey(password);
-			const iv: Uint8Array = crypto.getRandomValues(new Uint8Array(this.ivLength));
-
-			const encryptedData: ArrayBuffer = await crypto.subtle.encrypt(
-				{
-					name: this.algorithm,
-					iv: iv
-				},
-				key,
-				encoder.encode(plaintext)
-			);
-
-			const combined: Uint8Array = new Uint8Array(iv.length + encryptedData.byteLength);
-			combined.set(iv);
-			combined.set(new Uint8Array(encryptedData), iv.length);
-
-			return btoa(String.fromCharCode(...combined));
-		} catch (error: any) {
-			throw new Error(`Encryption failed: ${error.message}`);
+		if (!plaintext || typeof plaintext !== 'string') {
+			throw new Error('Invalid input: plaintext must be a non-empty string');
 		}
+		if (!password || typeof password !== 'string') {
+			throw new Error('Invalid input: password must be a non-empty string');
+		}
+
+		const encoder = new TextEncoder();
+		const salt = crypto.getRandomValues(new Uint8Array(this.saltLength));
+		const iv = crypto.getRandomValues(new Uint8Array(this.ivLength));
+		const key = await this.deriveKey(password, salt);
+
+		const encryptedData = await crypto.subtle.encrypt(
+			{ name: this.algorithm, iv },
+			key,
+			encoder.encode(plaintext)
+		);
+
+		const combined = new Uint8Array(this.saltLength + this.ivLength + encryptedData.byteLength);
+		combined.set(salt);
+		combined.set(iv, this.saltLength);
+		combined.set(new Uint8Array(encryptedData), this.saltLength + this.ivLength);
+
+		return btoa(String.fromCharCode(...combined));
 	}
 
 	async decrypt(encryptedData: string, password: string): Promise<string> {
+		if (!encryptedData || typeof encryptedData !== 'string') {
+			throw new Error('Invalid input: encryptedData must be a non-empty string');
+		}
+		if (!password || typeof password !== 'string') {
+			throw new Error('Invalid input: password must be a non-empty string');
+		}
+
+		let combined: Uint8Array;
 		try {
-			if (!encryptedData || typeof encryptedData !== 'string') {
-				throw new Error('Invalid input: encryptedData must be a non-empty string');
+			const binaryString = atob(encryptedData);
+			combined = new Uint8Array(binaryString.length);
+			for (let i = 0; i < binaryString.length; i++) {
+				combined[i] = binaryString.charCodeAt(i);
 			}
-			if (!password || typeof password !== 'string') {
-				throw new Error('Invalid input: password must be a non-empty string');
-			}
+		} catch {
+			throw new Error('Invalid encrypted data format: not valid base64');
+		}
 
-			let combined: Uint8Array;
-			try {
-				const binaryString: string = atob(encryptedData);
-				combined = new Uint8Array(binaryString.length);
-				for (let i: number = 0; i < binaryString.length; i++) {
-					combined[i] = binaryString.charCodeAt(i);
-				}
-			} catch (error: any) {
-				throw new Error('Invalid encrypted data format: not valid base64');
-			}
+		const minLength = this.saltLength + this.ivLength + 1;
+		if (combined.length < minLength) {
+			throw new Error('Invalid encrypted data: data too short');
+		}
 
-			if (combined.length <= this.ivLength) {
-				throw new Error('Invalid encrypted data: data too short');
-			}
+		const salt = combined.slice(0, this.saltLength);
+		const iv = combined.slice(this.saltLength, this.saltLength + this.ivLength);
+		const encrypted = combined.slice(this.saltLength + this.ivLength);
+		const key = await this.deriveKey(password, salt);
 
-			const iv: Uint8Array = combined.slice(0, this.ivLength);
-			const encrypted: Uint8Array = combined.slice(this.ivLength);
-
-			const key: CryptoKey = await this.deriveKey(password);
-
-			const decryptedData: ArrayBuffer = await crypto.subtle.decrypt(
-				{
-					name: this.algorithm,
-					iv: iv
-				},
+		try {
+			const decryptedData = await crypto.subtle.decrypt(
+				{ name: this.algorithm, iv },
 				key,
 				encrypted
 			);
-
-			const decoder: TextDecoder = new TextDecoder();
-			return decoder.decode(decryptedData);
-		} catch (error: any) {
-			if (error.name === 'OperationError' || error.message.includes('decrypt')) {
-				throw new Error('Decryption failed: invalid password or corrupted data');
-			}
-			throw new Error(`Decryption failed: ${error.message}`);
+			return new TextDecoder().decode(decryptedData);
+		} catch {
+			throw new Error('Decryption failed: invalid password or corrupted data');
 		}
 	}
 }

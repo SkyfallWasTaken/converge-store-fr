@@ -1,123 +1,93 @@
 <script lang="ts">
 	import type { PageData } from './$types';
+	import { formatDate, getStatusColor } from '$lib/utils/format';
 
 	let { data }: { data: PageData } = $props();
 	const { orders } = data;
-
-	function formatDate(date: Date | string) {
-		return new Date(date).toLocaleDateString('en-US', {
-			year: 'numeric',
-			month: 'short',
-			day: 'numeric',
-			hour: '2-digit',
-			minute: '2-digit'
-		});
-	}
-
-	function getStatusColor(status: string) {
-		switch (status) {
-			case 'pending':
-				return 'bg-yellow-100 text-yellow-800';
-			case 'fulfilled':
-				return 'bg-green-100 text-green-800';
-			case 'rejected':
-				return 'bg-red-100 text-red-800';
-			default:
-				return 'bg-gray-100 text-gray-800';
-		}
-	}
 </script>
 
-<div class="mx-auto max-w-6xl space-y-6">
-	<div class="flex items-center justify-between">
-		<div>
-			<h1 class="text-3xl font-bold">Ordered items</h1>
-			<p class="mt-1 text-gray-600">View your items currently ordered</p>
-		</div>
-	</div>
-
-	<div class="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm">
-		{#if orders.length === 0}
-			<div class="py-12 text-center">
-				<div class="mb-4 text-6xl text-gray-400">📦</div>
-				<h3 class="mb-2 text-lg font-medium text-gray-900">No orders yet</h3>
-				<p class="text-gray-500">Orders will appear here once items are purchased!</p>
+<div class="flex flex-col gap-8">
+	<section class="retro-panel">
+		<div class="flex flex-wrap items-center justify-between gap-4">
+			<div>
+				<h1 class="retro-title text-2xl">Order History</h1>
+				<p class="retro-subtitle mt-1">
+					{#if orders.length === 0}
+						No records found :c
+					{:else}
+						{orders.length} {orders.length === 1 ? 'order' : 'orders'} on file.
+					{/if}
+				</p>
 			</div>
-		{:else}
+			<a href="/" class="retro-btn-secondary">BROWSE STORE</a>
+		</div>
+	</section>
+
+	{#if orders.length === 0}
+		<section class="retro-panel py-12 text-center">
+			<pre class="text-coffee-400 mb-4 text-4xl">[ NO DATA ]</pre>
+			<h3 class="text-coffee-700 mb-2 text-lg font-bold uppercase">Empty Order Log</h3>
+			<p class="text-coffee-500 mb-6">PURCHASE ITEMS TO POPULATE THIS LIST</p>
+			<a href="/" class="retro-btn">START SHOPPING</a>
+		</section>
+	{:else}
+		<section class="retro-panel-tight overflow-hidden !p-0">
 			<div class="overflow-x-auto">
-				<table class="min-w-full divide-y divide-gray-200">
-					<thead class="bg-gray-50">
-						<tr>
-							<th
-								class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase"
+				<table class="min-w-full">
+					<thead>
+						<tr class="border-coffee-700 bg-cream-200 border-b-2">
+							<th class="text-coffee-700 px-4 py-3 text-left font-bold tracking-wider uppercase"
+								>Item</th
 							>
-								Order
-							</th>
-							<th
-								class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase"
+							<th class="text-coffee-700 px-4 py-3 text-left font-bold tracking-wider uppercase"
+								>Cost</th
 							>
-								Item
-							</th>
-							<th
-								class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase"
+							<th class="text-coffee-700 px-4 py-3 text-left font-bold tracking-wider uppercase"
+								>Status</th
 							>
-								Price
-							</th>
-							<th
-								class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase"
+							<th class="text-coffee-700 px-4 py-3 text-left font-bold tracking-wider uppercase"
+								>Date</th
 							>
-								Status
-							</th>
-							<th
-								class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase"
-							>
-								Date
-							</th>
 						</tr>
 					</thead>
-					<tbody class="divide-y divide-gray-200 bg-white">
+					<tbody class="divide-coffee-300 divide-y-2">
 						{#each orders as order}
-							<tr class="hover:bg-gray-50">
-								<td class="px-6 py-4 whitespace-nowrap">
-									<div class="text-sm font-medium text-gray-900">
-										#{order.id.slice(-8)}
-									</div>
-								</td>
-								<td class="px-6 py-4 whitespace-nowrap">
-									<div class="flex items-center">
-										<img
-											src={order.itemImageUrl}
-											alt={order.itemName}
-											class="mr-3 h-10 w-10 rounded-md object-cover"
-										/>
-										<div class="text-sm text-gray-900">
-											{order.itemName}
+							<tr class="hover:bg-cream-100 transition-colors duration-100">
+								<td class="px-4 py-3 whitespace-nowrap">
+									<div class="flex items-center gap-3">
+										<div class="border-coffee-600 bg-cream-200 h-10 w-10 overflow-hidden border-2">
+											<img
+												src={order.itemImageUrl}
+												alt={order.itemName}
+												class="h-full w-full object-cover"
+											/>
 										</div>
+										<span class="text-coffee-800 font-bold uppercase">{order.itemName}</span>
 									</div>
 								</td>
-								<td class="px-6 py-4 whitespace-nowrap">
-									<div class="text-sm font-medium text-gray-900">
-										{order.priceAtOrder} tokens
-									</div>
-								</td>
-								<td class="px-6 py-4 whitespace-nowrap">
-									<span
-										class="inline-flex rounded-full px-2 py-1 text-xs font-semibold {getStatusColor(
-											order.status
-										)}"
-									>
-										{order.status}
+								<td class="px-4 py-3 whitespace-nowrap">
+									<span class="retro-chip">
+										<span class="font-bold">{order.priceAtOrder}</span>
+										<span>TKN</span>
 									</span>
 								</td>
-								<td class="px-6 py-4 text-sm whitespace-nowrap text-gray-500">
+								<td class="px-4 py-3 whitespace-nowrap">
+									<span
+										class="inline-flex px-2 py-1 font-bold uppercase {getStatusColor(order.status)}"
+									>
+										[{order.status}]
+									</span>
+								</td>
+								<td class="text-coffee-600 px-4 py-3 font-bold whitespace-nowrap">
 									{formatDate(order.createdAt)}
 								</td>
 							</tr>
 							{#if order.memo}
-								<tr class="hover:bg-gray-50">
-									<td colspan="5" class="px-6 py-2 bg-gray-50">
-										<div class="text-sm text-gray-600 italic">
-											<span class="font-medium text-gray-700">Note:</span> {order.memo}
+								<tr class="bg-cream-100">
+									<td colspan="5" class="px-4 py-2">
+										<div class="text-coffee-600">
+											<span class="text-coffee-700 font-bold">NOTE:</span>
+											{order.memo}
 										</div>
 									</td>
 								</tr>
@@ -126,44 +96,48 @@
 					</tbody>
 				</table>
 			</div>
-		{/if}
-	</div>
+		</section>
 
-	<div class="grid grid-cols-1 gap-6 md:grid-cols-3">
-		<div class="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-			<div class="flex items-center">
-				<div class="text-2xl">📦</div>
-				<div class="ml-4">
-					<div class="text-2xl font-bold text-gray-900">
+		<section class="grid grid-cols-1 gap-4 md:grid-cols-3">
+			<div class="retro-panel-tight flex items-center gap-4">
+				<div
+					class="border-coffee-600 flex h-12 w-12 items-center justify-center border-2 bg-yellow-100 text-xl font-bold"
+				>
+					P
+				</div>
+				<div>
+					<div class="text-coffee-800 text-2xl font-bold">
 						{orders.filter((o) => o.status === 'pending').length}
 					</div>
-					<div class="text-sm text-gray-500">Pending Orders</div>
+					<div class="text-coffee-500 font-bold uppercase">Pending</div>
 				</div>
 			</div>
-		</div>
-
-		<div class="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-			<div class="flex items-center">
-				<div class="text-2xl">✅</div>
-				<div class="ml-4">
-					<div class="text-2xl font-bold text-green-600">
-						{orders.filter((o) => o.status === 'fulfilled').length}
+			<div class="retro-panel-tight flex items-center gap-4">
+				<div
+					class="border-coffee-600 flex h-12 w-12 items-center justify-center border-2 bg-green-100 text-xl font-bold"
+				>
+					A
+				</div>
+				<div>
+					<div class="text-2xl font-bold text-green-700">
+						{orders.filter((o) => o.status === 'approved').length}
 					</div>
-					<div class="text-sm text-gray-500">Fulfilled Orders</div>
+					<div class="text-coffee-500 font-bold uppercase">Approved</div>
 				</div>
 			</div>
-		</div>
-
-		<div class="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-			<div class="flex items-center">
-				<div class="text-2xl">❌</div>
-				<div class="ml-4">
-					<div class="text-2xl font-bold text-red-600">
+			<div class="retro-panel-tight flex items-center gap-4">
+				<div
+					class="border-coffee-600 flex h-12 w-12 items-center justify-center border-2 bg-red-100 text-xl font-bold"
+				>
+					R
+				</div>
+				<div>
+					<div class="text-2xl font-bold text-red-700">
 						{orders.filter((o) => o.status === 'rejected').length}
 					</div>
-					<div class="text-sm text-gray-500">Rejected Orders</div>
+					<div class="text-coffee-500 font-bold uppercase">Rejected</div>
 				</div>
 			</div>
-		</div>
-	</div>
+		</section>
+	{/if}
 </div>

@@ -1,8 +1,7 @@
-import { db, usersWithTokens } from '$lib/server/db';
-import { eq } from 'drizzle-orm';
+import type { LayoutServerLoad } from './$types';
 
-export async function load({ locals }) {
+export const load: LayoutServerLoad = ({ locals }) => {
 	return {
-		user: locals.user
+		user: locals.user ?? null
 	};
-}
+};

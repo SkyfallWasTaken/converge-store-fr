@@ -1,19 +1,23 @@
 <script lang="ts">
+	import { invalidateAll } from '$app/navigation';
 	import type { ShopItem } from '$lib/server/db/schema';
 	import confetti from 'canvas-confetti';
-	import { invalidateAll } from '$app/navigation';
-	import { toast } from 'svelte-sonner';
 
 	interface Props {
 		item: ShopItem;
 		userTokens: number;
+		appearanceDelay?: number;
 	}
-	const { item, userTokens }: Props = $props();
+	const { item, userTokens, appearanceDelay = 0 }: Props = $props();
 
 	let isOrdering = $state(false);
 	let orderMessage = $state('');
+	let availableTokens = $state(userTokens);
+	const canAfford = $derived(availableTokens >= item.price);
 
-	const canAfford = $derived(userTokens >= item.price);
+	$effect(() => {
+		availableTokens = userTokens;
+	});
 
 	async function handleBuy() {
 		if (isOrdering || !canAfford) return;
@@ -33,49 +37,63 @@
 			const result = await response.json();
 
 			if (response.ok) {
-				orderMessage = result.message || 'Order placed successfully!';
+				orderMessage = 'ORDER PLACED!';
+				availableTokens = result.remainingTokens ?? availableTokens - item.price;
 				confetti({
 					particleCount: 100,
 					spread: 70,
-					origin: { y: 0.6 }
+					origin: { y: 0.6 },
+					colors: ['#d4a574', '#c9a87c', '#7d5c3a', '#f5e6d3', '#ffffff']
 				});
-				// Refresh data to update token count
-				window.location.reload();
+				await invalidateAll();
 			} else {
-				orderMessage = result.error || 'Failed to place order';
+				orderMessage = result.error || 'ERROR: FAILED';
 			}
 		} catch (error) {
-			orderMessage = 'Network error. Please try again.';
+			orderMessage = 'ERROR: NETWORK';
 		} finally {
 			isOrdering = false;
 		}
 	}
 </script>
 
-<div
-	class="flex h-full flex-col rounded-lg border border-gray-200 bg-white p-6 shadow-xs transition hover:shadow-md"
->
-	<img src={item.imageUrl} alt={item.name} class="mb-4 h-48 w-full rounded-md object-cover" />
-	<h3 class="text-lg font-semibold">{item.name}</h3>
-	<p class="mt-1 flex-1 text-sm text-gray-600">{item.description}</p>
-	<div class="mt-4 flex items-center justify-between">
-		<span class="text-lg font-bold">{item.price} tokens</span>
+<article class="retro-card flex h-full flex-col">
+	<div class="bg-cream-200 border-coffee-700 relative aspect-[4/3] overflow-hidden border-b-2">
+		<img src={item.imageUrl} alt={item.name} class="h-full w-full object-cover" />
+		<div class="absolute top-2 right-2">
+			<div class="retro-chip">
+				<span class="font-bold">{item.price}</span>
+				<span class="text-xs">{item.price === 1 ? 'TKN' : 'TKNS'}</span>
+			</div>
+		</div>
+	</div>
+	<div class="flex flex-1 flex-col gap-3 p-4">
+		<div class="flex-1">
+			<h3 class="text-coffee-800 mb-2 text-base font-bold tracking-wide uppercase">{item.name}</h3>
+			<p class="text-coffee-600 leading-relaxed">{item.description}</p>
+		</div>
+		<hr class="retro-divider" />
 		<button
 			onclick={handleBuy}
 			disabled={isOrdering || !canAfford}
-			class="rounded-full px-8 py-2 text-white transition-colors disabled:cursor-not-allowed {canAfford &&
-			!isOrdering
-				? 'bg-blue-600 hover:bg-blue-700'
-				: 'bg-gray-400'}"
+			class="w-full {canAfford ? 'retro-btn' : 'retro-btn-secondary cursor-not-allowed opacity-60'}"
 		>
-			{isOrdering ? 'Ordering...' : !canAfford ? 'Not enough tokens' : 'Buy'}
+			{#if isOrdering}
+				ORDERING
+			{:else if !canAfford}
+				INSUFFICIENT TOKENS
+			{:else}
+				PURCHASE
+			{/if}
 		</button>
+		{#if orderMessage}
+			<div
+				class="border-2 p-2 text-center font-bold {orderMessage.includes('ORDER')
+					? 'border-green-700 bg-green-100 text-green-700'
+					: 'border-red-700 bg-red-100 text-red-700'}"
+			>
+				{orderMessage}
+			</div>
+		{/if}
 	</div>
-	{#if orderMessage}
-		<div
-			class="mt-2 text-sm {orderMessage.includes('success') ? 'text-green-600' : 'text-red-600'}"
-		>
-			{orderMessage}
-		</div>
-	{/if}
-</div>
+</article>
